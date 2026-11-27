@@ -33,9 +33,9 @@ Data: `data/reg/` (gitignored, so it stays local). Giulio's MATLAB script:
 | Step | Where | What | Done when | Status |
 |---|---|---|---|---|
 | **2.0** Reference | Laptop (+ H3+ check) | Closed-form x\*; NumPy port of Giulio's ADMM | Curve matches his MATLAB run (ρ = 0.8, 80 iterations) | ✅ Done 2026-11-27. Exact MATLAB comparison waits for his values (Q3) |
-| **2.1** Simulator | Laptop; timing part on each board type | Consensus ADMM over N row slices in one process, Woodbury local solves, Phase 1 time model | N = 1 equals 2.0; N ≥ 2 reaches x\* (relative error < 10⁻⁸) | ✅ Correctness done 2026-11-27. To do: board compute timings (H3+, n2l-1), then the round-time model |
-| **2.2** On the boards | H3+ coordinator, workers on n2l-1 and H3+ | Same algorithm over gRPC | Matches the simulator run on the same machine bit for bit; across machines within ~10⁻¹⁰ | |
-| **2.3** Where time goes | 2 boards | Per-round compute vs communication; dense vs Woodbury; predicted vs measured | Phase 1 model predicts round time within ~10% | |
+| **2.1** Simulator | Laptop; timing part on each board type | Consensus ADMM over N row slices in one process, Woodbury local solves | N = 1 equals 2.0; N ≥ 2 reaches x\* (relative error < 10⁻⁸) | ✅ Done 2026-11-27, including compute timings on the laptop, H3+ and n2l-1. Round-time prediction model dropped (decision 2026-11-27) |
+| **2.2** On the boards | H3+ coordinator, workers on n2l-1 and H3+ | Same algorithm over gRPC | Matches the simulator run on the same machine bit for bit; across machines within ~10⁻¹⁰ | **Next** |
+| **2.3** Where time goes | 2 boards | Per-round compute vs communication, measured directly on the boards | Breakdown per round, slow vs fast worker | |
 | **2.4** Grid | Simulation, spot checks on boards | ρ, ×1.618, residual balancing, splits (contiguous vs shuffled), N | Rounds and time to a 10⁻³ % gap | |
 | **2.5** Decentralized | 4–6 boards | DGD and DGD with gradient tracking; ring vs fully connected | Accuracy after a fixed time budget | Only if Giulio wants it |
 
@@ -130,12 +130,47 @@ Rounds until ‖z − x\*‖/‖x\*‖ < 10⁻⁸ (3000 rounds max):
 | Coordinator aggregation, N = 1 … 6 | 6–11 µs |
 
 Laptop timings vary by about ±30% between runs. Compare with Phase 1: **one message costs about 1.7 ms**.
-Compute is therefore only a few % of a round, so on the boards the round time will be set by
-messaging unless they are more than 10× slower than the laptop. The board numbers come next.
+
+**Same script on the boards (2026-11-27)**
+
+Runs: `2026-11-27_165420_odroid-H3_consensus/` (H3+, x86_64, 4 cores) and
+`2026-11-27_165744_n2l-1_consensus/` (n2l-1, aarch64, 6 cores). Both use NumPy 2.4.6 and OpenBLAS.
+
+| Node step, Woodbury (median of 1000) | Laptop | H3+ | n2l-1 |
+|---|---|---|---|
+| 10–11 rows (N = 6) | 41–43 µs | 59–62 µs | 183–192 µs |
+| 20–21 rows (N = 3) | 45–61 µs | 74–77 µs | 258–270 µs |
+| 31 rows (N = 2) | 70 µs | 94 µs | 367 µs |
+| 62 rows (N = 1) | 102 µs | 173 µs | 855 µs |
+| Dense 2000 × 2000 (the 2.0 path) | 0.97 ms | 3.2 ms | 4.0 ms |
+| Coordinator aggregation, N = 1 → 6 | 6–11 µs | 10–18 µs | 32–58 µs |
+
+- **The H3+ is about 1.3–1.7× slower than the laptop. The n2l-1 is about 3–4× slower than the H3+** (5× at 62 rows).
+  This is the fast/slow (straggler) gap between the board types.
+- **The H3+ timings are very steady** (10th percentile within 1% of the median; 90th percentile about 40% higher, so
+  there are occasional slow calls). The Windows laptop is much noisier.
+- **Convergence is identical on all three machines:** the same rounds to 10⁻⁸ for every N and split.
+  f\* on the ARM board differs in the 17th digit (one rounding step).
+- **Compute vs communication per round:** a node step on n2l-1 takes 0.2–0.4 ms, against about 2.6–4.6 ms of
+  messaging (Phase 1: 1.7–3.7 ms fixed + about 0.9 ms for 16 KB each way). **Communication should be about
+  90% or more of each round**, so the number of rounds (i.e. the choice of ρ) is the biggest lever on total time.
 
 ## Log
 
 Newest at the top. Findings, decisions and anything surprising.
+
+### 2026-11-27 (end of day): board timings, 2.1 closed
+
+- Ran `run_consensus.py` on the H3+ and n2l-1 (results above). The n2l-1 is about 3–4× slower than the
+  H3+ per node step. Rounds to 10⁻⁸ are identical on all machines.
+- **Decision (Abubakar):** no round-time prediction model. 2.1 is closed without it, and 2.3
+  measures the compute/communication split directly on the boards instead of checking a
+  prediction.
+- **Proposed for 2.2, not yet confirmed:** the workers call the coordinator (the H3+ runs the only
+  gRPC server). Phase 1 measured about 1.7 ms per call when the H3+ serves against about 3.7 ms when an N2L
+  serves, so this should save about 2 ms per round. It is also how FL frameworks (Flower) connect clients.
+- Copying results back: `scp -r <user>@<board>:<remote folder> <local folder>`. Source and
+  destination are two separate arguments (a missing space caused an error today).
 
 ### 2026-11-27 (later): Step 2.1 simulator done (correctness)
 
@@ -180,6 +215,32 @@ Newest at the top. Findings, decisions and anything surprising.
   Gen-ADMM, Nesterov-ADMM, but the legend reads 'ADMM', 'Nst-ADMM', 'Gen-ADMM'.
 - The `convergencedata_*.xls` files were written in 2018 (author "humayoo"). They come from the
   paper's experiments, not from his script, so the exact MATLAB match still needs his values.
+
+## Next steps
+
+Pick up here. In order:
+
+1. **Confirm the 2.2 layout:** workers call the coordinator (recommended, see log), or the
+   coordinator calls each worker.
+2. **2.2: consensus ADMM over gRPC.**
+   - Add a `.proto` service for one round: the worker sends its round number and wᵢ = ρxᵢ + μᵢ
+     as raw float64 bytes; the coordinator replies with the new z once every worker has sent
+     its reply. It sums the replies in fixed worker order, not arrival order.
+   - The worker wraps `consensus.Node` unchanged. The coordinator reuses the z-step of
+     `consensus_admm`.
+   - First run: H3+ coordinator, workers on n2l-1 and on the H3+ itself, N = 2, ρ = 3,
+     contiguous split.
+   - Correctness check: z after every round must equal the simulator **run on the same machine**
+     bit for bit (each worker checks against its own local simulation); across machines,
+     agreement within about 10⁻¹⁰.
+3. **2.3: time breakdown on the boards.** Log on each node: time computing, time waiting
+   for the coordinator, and total round time, all measured on the same node's clock (never
+   subtract timestamps from different boards). Compare the fast (H3+) and slow (n2l-1) workers.
+4. **Hardware:** set up N2L #2 and #3 (`docs/setup.md` checklist), then H3+ #2 and #3, and
+   Ansible at 6 nodes.
+5. **2.4: grid in simulation:** ρ per N (including residual balancing), ×1.618, splits.
+6. **Send Giulio the open questions below**, especially Q1 (is a working FL phase needed for the
+   6 credits?) and Q3 (his MATLAB values for the exact match).
 
 ## Open questions for Giulio
 

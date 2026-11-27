@@ -15,7 +15,11 @@ A dated journal of decisions, measurements and problems. Newest entries go at th
 - Later the same day: step 2.1 (consensus ADMM simulator, Woodbury local solves) done.
   N = 1 is bit-identical to 2.0; N ≥ 2 reaches x* (ρ ≈ 3: 196 rounds for N = 2, 501 for N = 6).
   Laptop and H3+ agree on f* bit for bit but not on ADMM iterates (OpenBLAS kernels per CPU).
-- Next: compute timings on the H3+ and n2l-1, then the round-time model, then 2.2 over gRPC.
+- End of day: the same script on the H3+ and n2l-1 gives identical convergence. Per node step,
+  n2l-1 is about 3–4× slower than the H3+ (e.g. 31 rows: 367 µs vs 94 µs), but communication
+  (about 2.6–4.6 ms per round) should still dominate. The round-time prediction model was dropped.
+- Next: step 2.2, consensus ADMM over gRPC (H3+ coordinator; workers on n2l-1 and the H3+).
+  Full list: "Next steps" in `experiments/02_distributed_optimization/README.md`.
 
 ## 2026-11-20: Phase 1 closed, handover to Phase 2
 

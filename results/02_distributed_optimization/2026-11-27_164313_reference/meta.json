@@ -1,0 +1,34 @@
+{
+  "step": "2.0 reference",
+  "rho": 0.8,
+  "iters": 80,
+  "problem": {
+    "m": 62,
+    "p": 2000,
+    "lambda": "by column index (lambda.txt)"
+  },
+  "f_star": 0.021235879629087774,
+  "x_star_gradient_residual": 5.576807019583823e-16,
+  "x_star_seconds": 0.4057170699998096,
+  "variants": {
+    "ADMM": {
+      "relax": 1.0,
+      "seconds": 1.5014768749988434,
+      "final_gap_percent": 2.107558832594692e-12,
+      "final_rel_error": 3.444435959242615e-11,
+      "first_iter_rel_error_below_1e-8": 37
+    },
+    "ADMM, dual step x1.618": {
+      "relax": 1.618,
+      "seconds": 1.3715307519996713,
+      "final_gap_percent": 2.5160004668184693e-12,
+      "final_rel_error": 3.44658554215037e-11,
+      "first_iter_rel_error_below_1e-8": 22
+    }
+  },
+  "host": "odroid-H3",
+  "machine": "x86_64",
+  "python": "3.11.18",
+  "numpy": "2.4.6",
+  "blas": "scipy-openblas"
+}

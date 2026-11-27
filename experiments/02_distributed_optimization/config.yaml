@@ -10,7 +10,11 @@ problem:
 reference:                 # step 2.0: run_reference.py (these are its defaults)
   admm: {rho: 0.8, iters: 80, relax: [1.0, 1.618]}
 
-simulator:                 # step 2.1 (to do)
+simulator:                 # step 2.1: run_consensus.py (these are its defaults)
   n_nodes: [1, 2, 3, 6]
-  split: contiguous        # contiguous | shuffled (labels are in blocks)
-  local_solve: woodbury    # woodbury | dense
+  split: [contiguous, shuffled]   # labels are in blocks; shuffled is seeded
+  rho: 3.0                 # best for N >= 2 (0.8 needs ~1200 rounds there)
+  iters: 600
+  local_solve: woodbury    # woodbury | dense_inv (dense_inv: bit-identical to 2.0 at N = 1)
+  sweep_rho: [0.3, 0.8, 1.5, 3, 6, 10, 30]
+  sweep_iters: 3000

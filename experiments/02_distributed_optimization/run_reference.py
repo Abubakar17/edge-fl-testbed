@@ -8,7 +8,7 @@ Usage (from the repo root; needs data/reg/A.csv, b.csv, lambda.txt):
 Defaults reproduce Giulio's MATLAB figure: rho = 0.8, 80 iterations, plain ADMM
 (relax = 1) and "gen ADMM" (relax = 1.618).
 
-Writes to results/02_distributed_optimization/<timestamp>_reference/:
+Writes to results/02_distributed_optimization/<timestamp>_<host>_reference/:
     gap.csv       per iteration and variant: gap [%], ||x_k - x*|| / ||x*||, ||x_k - z_k||
     meta.json     settings, f*, checks on x*, and the machine/BLAS it ran on
     fig_gap.png   gap [%] vs iteration, log scale (Giulio's figure)
@@ -19,10 +19,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import platform
-import sys
 import time
-from datetime import datetime
 from pathlib import Path
 
 import matplotlib
@@ -42,6 +39,7 @@ from edge_fl.distopt.problem import (
     relative_error,
 )
 from edge_fl.distopt.reference import admm, closed_form
+from edge_fl.distopt.runinfo import machine_info, new_run_dir
 
 REPO = Path(__file__).resolve().parents[2]
 OUT_ROOT = REPO / "results" / "02_distributed_optimization"
@@ -52,15 +50,6 @@ COLORS = ("#257de0", "#f47230", "#00b894", "#f2a600")
 
 def variant_name(relax: float) -> str:
     return "ADMM" if relax == 1.0 else f"ADMM, dual step x{relax:g}"
-
-
-def blas_name() -> str:
-    """Which BLAS NumPy is linked against (rounding differs between them)."""
-    try:
-        cfg = np.show_config(mode="dicts")  # type: ignore[call-arg]
-        return str(cfg["Build Dependencies"]["blas"]["name"])
-    except Exception:
-        return "unknown"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -122,8 +111,7 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     # --- write outputs ---------------------------------------------------------
-    out = args.out / f"{datetime.now():%Y-%m-%d_%H%M%S}_reference"
-    out.mkdir(parents=True, exist_ok=False)
+    out = new_run_dir(args.out, "reference")
 
     with (out / "gap.csv").open("w", newline="", encoding="utf-8") as fh:
         # csv defaults to "\r\n" on every OS; the repo stores text with "\n".
@@ -140,11 +128,7 @@ def main(argv: list[str] | None = None) -> int:
         "x_star_gradient_residual": resid,
         "x_star_seconds": t_closed,
         "variants": summary,
-        "host": platform.node(),
-        "machine": platform.machine(),
-        "python": sys.version.split()[0],
-        "numpy": np.__version__,
-        "blas": blas_name(),
+        **machine_info(),
     }
     # newline="\n": write_text would otherwise turn "\n" into "\r\n" on Windows.
     (out / "meta.json").write_text(

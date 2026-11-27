@@ -12,7 +12,10 @@ A dated journal of decisions, measurements and problems. Newest entries go at th
   and ADMM at ρ = 0.8 is within 10⁻⁸ of x* after 37 (plain) and 22 (×1.618) iterations.
 - Phase 2 now has its own living document with plan, status, results and log:
   `experiments/02_distributed_optimization/README.md`. Details are kept there, not here.
-- Next: step 2.1, consensus ADMM simulator with Woodbury local solves.
+- Later the same day: step 2.1 (consensus ADMM simulator, Woodbury local solves) done.
+  N = 1 is bit-identical to 2.0; N ≥ 2 reaches x* (ρ ≈ 3: 196 rounds for N = 2, 501 for N = 6).
+  Laptop and H3+ agree on f* bit for bit but not on ADMM iterates (OpenBLAS kernels per CPU).
+- Next: compute timings on the H3+ and n2l-1, then the round-time model, then 2.2 over gRPC.
 
 ## 2026-11-20: Phase 1 closed, handover to Phase 2
 

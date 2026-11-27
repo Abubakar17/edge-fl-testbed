@@ -4,6 +4,16 @@ A dated journal of decisions, measurements and problems. Newest entries go at th
 
 ---
 
+## 2026-11-27: Phase 2 started, step 2.0 done
+
+- Problem fixed: Giulio's weighted ridge regression on the colon-cancer data (A 62 × 2000,
+  b ±1, λ by column index). Strongly convex, exact optimum in closed form.
+- Closed form and a NumPy port of his ADMM (plain and ×1.618 dual step) work: f* = 0.0212358796,
+  and ADMM at ρ = 0.8 is within 10⁻⁸ of x* after 37 (plain) and 22 (×1.618) iterations.
+- Phase 2 now has its own living document with plan, status, results and log:
+  `experiments/02_distributed_optimization/README.md`. Details are kept there, not here.
+- Next: step 2.1, consensus ADMM simulator with Woodbury local solves.
+
 ## 2026-11-20: Phase 1 closed, handover to Phase 2
 
 **Working now**

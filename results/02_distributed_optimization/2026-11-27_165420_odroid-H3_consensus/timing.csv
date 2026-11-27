@@ -1,0 +1,12 @@
+what,local_solve,rows,n_nodes,median_us,p10_us,p90_us
+node_step,woodbury,10,,59.23,58.89,82.07
+node_step,woodbury,11,,61.59,61.12,87.80
+node_step,woodbury,20,,74.44,73.86,106.59
+node_step,woodbury,21,,77.06,76.34,109.82
+node_step,woodbury,31,,94.19,93.41,107.03
+node_step,woodbury,62,,173.03,171.41,222.11
+node_step,dense_inv,62,,3207.40,3105.85,5158.76
+aggregate,,,1,10.01,9.92,10.32
+aggregate,,,2,11.89,11.58,12.12
+aggregate,,,3,13.16,13.01,13.49
+aggregate,,,6,18.14,18.02,18.32

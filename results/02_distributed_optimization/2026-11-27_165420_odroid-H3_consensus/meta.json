@@ -1,0 +1,127 @@
+{
+  "step": "2.1 consensus simulator",
+  "rho": 3.0,
+  "relax": 1.0,
+  "iters": 600,
+  "sweep_rho": [
+    0.3,
+    0.8,
+    1.5,
+    3,
+    6,
+    10,
+    30
+  ],
+  "sweep_iters": 3000,
+  "target_rel_error": 1e-08,
+  "timing": {
+    "repeats": 1000,
+    "warmup": 100
+  },
+  "f_star": 0.021235879629087774,
+  "runs": [
+    {
+      "split": "contiguous",
+      "n_nodes": 1,
+      "rows_per_node": [
+        62
+      ],
+      "first_round_below_1e-8": 62,
+      "final_rel_error": 2.759351557523434e-12,
+      "simulation_seconds": 0.13467156900151167
+    },
+    {
+      "split": "contiguous",
+      "n_nodes": 2,
+      "rows_per_node": [
+        31,
+        31
+      ],
+      "first_round_below_1e-8": 196,
+      "final_rel_error": 2.4671042116726916e-12,
+      "simulation_seconds": 0.175774855999407
+    },
+    {
+      "split": "contiguous",
+      "n_nodes": 3,
+      "rows_per_node": [
+        21,
+        21,
+        20
+      ],
+      "first_round_below_1e-8": 276,
+      "final_rel_error": 1.9545387277587277e-12,
+      "simulation_seconds": 0.2239052620006987
+    },
+    {
+      "split": "contiguous",
+      "n_nodes": 6,
+      "rows_per_node": [
+        11,
+        11,
+        10,
+        10,
+        10,
+        10
+      ],
+      "first_round_below_1e-8": 501,
+      "final_rel_error": 9.040658158982107e-11,
+      "simulation_seconds": 0.36131513899999845
+    },
+    {
+      "split": "shuffled",
+      "n_nodes": 1,
+      "rows_per_node": [
+        62
+      ],
+      "first_round_below_1e-8": 62,
+      "final_rel_error": 2.759351557523434e-12,
+      "simulation_seconds": 0.14759244099877833
+    },
+    {
+      "split": "shuffled",
+      "n_nodes": 2,
+      "rows_per_node": [
+        31,
+        31
+      ],
+      "first_round_below_1e-8": 348,
+      "final_rel_error": 2.2224457831524054e-12,
+      "simulation_seconds": 0.17704533899996022
+    },
+    {
+      "split": "shuffled",
+      "n_nodes": 3,
+      "rows_per_node": [
+        21,
+        21,
+        20
+      ],
+      "first_round_below_1e-8": 305,
+      "final_rel_error": 2.5885075329665377e-12,
+      "simulation_seconds": 0.2340834630012978
+    },
+    {
+      "split": "shuffled",
+      "n_nodes": 6,
+      "rows_per_node": [
+        11,
+        11,
+        10,
+        10,
+        10,
+        10
+      ],
+      "first_round_below_1e-8": 492,
+      "final_rel_error": 5.763529719109357e-10,
+      "simulation_seconds": 0.36835217899897543
+    }
+  ],
+  "host": "odroid-H3",
+  "machine": "x86_64",
+  "cpu_count": 4,
+  "python": "3.11.18",
+  "numpy": "2.4.6",
+  "blas": "scipy-openblas",
+  "blas_threads_env": {}
+}

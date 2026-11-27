@@ -1,16 +1,16 @@
 """Phase 2: distributed optimization, written from scratch in NumPy.
 
-Planned contents
-----------------
-- ``problems.py``    Loss/gradient definitions: least squares and logistic
-                     regression, with optional L2 regularization.
-- ``centralized.py`` Centralized baseline solver (all data on one node), used as
-                     the reference optimum for the distributed methods.
-- ``admm.py``        Consensus ADMM (global-variable consensus form).
-- ``dgd.py``         Decentralized gradient descent over a communication graph
-                     (mixing matrix built from the topology in the config).
-- ``partition.py``   Splitting a dataset across N nodes (IID and non-IID).
+Validation case: Giulio's weighted ridge problem, whose exact optimum is known in
+closed form, so every distributed run can be measured against it.
 
-Methods are compared on optimality gap, consensus error, iterations,
-wall-clock time and bytes exchanged.
+Contents
+--------
+- ``problem.py``    Data loading, objective, and convergence metrics (gap [%],
+                    relative error to x*, primal residual).
+- ``reference.py``  Step 2.0: closed-form x* and centralized two-block ADMM
+                    (NumPy port of Giulio's MATLAB script).
+
+Planned: consensus ADMM over N nodes with Woodbury local solves (2.1), the same over
+gRPC (2.2), and optionally decentralized gradient descent (2.5).
+Status and results: experiments/02_distributed_optimization/README.md.
 """

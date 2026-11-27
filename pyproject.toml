@@ -61,7 +61,7 @@ force-exclude = true   # also skip them when pre-commit passes files explicitly
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "NPY", "RUF"]
 # Typographic characters used on purpose in figure labels and reports.
-allowed-confusables = ["×", "–", "α", "→", "↔", "·"]
+allowed-confusables = ["×", "–", "α", "ρ", "→", "↔", "·"]
 
 [tool.ruff.format]
 quote-style = "double"

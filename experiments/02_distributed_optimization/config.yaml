@@ -1,14 +1,16 @@
-# Phase 2: distributed optimization (NumPy, from scratch)
+# Phase 2: distributed optimization on Giulio's weighted ridge problem (NumPy, from scratch)
+# Steps and status: README.md in this folder.
 base: configs/experiment.example.yaml
 
-problem: logistic          # logistic | least_squares
-regularization_l2: 1.0e-3
-dataset:
-  name: synthetic          # synthetic | <real dataset, TBD>
-  n_samples: 10000
-  n_features: 50
-  partition: iid           # iid | non_iid
-methods:
-  centralized: {max_iter: 1000, tol: 1.0e-8}
-  admm: {rho: 1.0, max_iter: 200}
-  dgd: {step_size: 0.01, max_iter: 2000, topology: ring}
+problem:
+  name: weighted_ridge     # 1/2 ||Ax - b||^2 + 1/2 x' diag(lambda) x
+  data_dir: data/reg       # A.csv (62 x 2000), b.csv (62), lambda.txt (2000); gitignored
+  lambda_order: index      # as in Giulio's MATLAB; paper sorts by |x| (open question)
+
+reference:                 # step 2.0: run_reference.py (these are its defaults)
+  admm: {rho: 0.8, iters: 80, relax: [1.0, 1.618]}
+
+simulator:                 # step 2.1 (to do)
+  n_nodes: [1, 2, 3, 6]
+  split: contiguous        # contiguous | shuffled (labels are in blocks)
+  local_solve: woodbury    # woodbury | dense

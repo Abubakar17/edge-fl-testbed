@@ -1,0 +1,48 @@
+// Phase 2.2: consensus ADMM in a star (one coordinator, N workers), over gRPC.
+//
+// The workers are the clients and call the coordinator (the only server):
+//   Join      once per worker at start: "I am worker i" -> the run settings.
+//   Exchange  once per round: "worker i, round k, my w_i" -> the new z.
+//             The call waits until EVERY worker has sent round k (a barrier), so all
+//             workers move in lockstep, like the simulator.
+//
+// Vectors travel as raw float64 bytes (numpy tobytes/frombuffer): bit-exact and fast.
+// All boards are little-endian (x86_64, arm64), so the bytes mean the same everywhere.
+//
+// Regenerate the Python code after editing this file:  make protos
+
+syntax = "proto3";
+
+package edge_fl.distopt;
+
+message JoinRequest {
+  uint32 worker_id = 1;     // 0 .. n_workers-1, fixed per worker (sets its rows and sum order)
+}
+
+// The run settings. Sent by the coordinator so every worker uses the same ones.
+message RunConfig {
+  uint32 n_workers = 1;
+  double rho = 2;
+  double relax = 3;         // dual step multiplier (1.0 = plain ADMM)
+  uint32 rounds = 4;
+  string split = 5;         // "contiguous" or "shuffled" (see consensus.split_rows)
+  uint32 seed = 6;          // for the shuffled split
+  uint32 dim = 7;           // length of x, z, w (2000 for the ridge problem)
+  string run_id = 8;        // set by the coordinator; every board names its output with it
+}
+
+message Update {
+  uint32 worker_id = 1;
+  uint32 round = 2;         // 0-based round this w belongs to
+  bytes w = 3;              // w_i = rho * x_i + mu_i, dim float64 values (dim * 8 bytes)
+}
+
+message Consensus {
+  uint32 round = 1;         // the round this z closes
+  bytes z = 2;              // the new z, dim float64 values
+}
+
+service Star {
+  rpc Join(JoinRequest) returns (RunConfig);
+  rpc Exchange(Update) returns (Consensus);
+}

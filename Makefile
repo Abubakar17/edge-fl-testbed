@@ -2,7 +2,7 @@
 .PHONY: help setup lint format test protos sim sim-down clean
 
 COMPOSE := docker compose -f deploy/docker/docker-compose.yml
-PROTOS := $(wildcard src/edge_fl/comms/protos/*.proto)
+PROTOS := $(wildcard src/edge_fl/comms/protos/*.proto src/edge_fl/distopt/protos/*.proto)
 
 help: ## List available targets
 	@uv run --frozen python -c "import re; [print(f'  {m[0]:<10} {m[1]}') for m in re.findall(r'^([a-z-]+):.*?## (.*)$$', open('Makefile').read(), re.M)]"

@@ -116,6 +116,26 @@ class Node:
         return self.rho * self.x + self.mu
 
 
+# ------------------------------------------------------------------- coordinator
+def z_divisor(lam: np.ndarray, n_nodes: int, rho: float) -> np.ndarray:
+    """Diagonal of (W + N rho I): the z-step divides by it elementwise."""
+    return lam + n_nodes * rho
+
+
+def z_step(replies: list[np.ndarray], z_div: np.ndarray) -> np.ndarray:
+    """The coordinator's update: z = sum_i w_i / (lambda + N rho).
+
+    ``replies`` must be in worker order 0..N-1. Floating-point addition is not
+    associative, so a different order can change the last bits; a fixed order makes
+    the result reproducible. The simulator and the gRPC coordinator both call this
+    function, so they run exactly the same operations.
+    """
+    total = np.zeros_like(z_div)
+    for w in replies:
+        total += w
+    return total / z_div
+
+
 # ---------------------------------------------------------------------- simulator
 @dataclass
 class ConsensusTrace:
@@ -158,14 +178,11 @@ def consensus_admm(
     rows_kept = iters + 1 if keep_local else 0
     x = np.zeros((rows_kept, n_nodes, p))
     mu = np.zeros((rows_kept, n_nodes, p))
-    z_div = prob.lam + n_nodes * rho  # diagonal of (W + N rho I)
+    z_div = z_divisor(prob.lam, n_nodes, rho)
 
     for k in range(iters):
         replies = [node.step(z[k]) for node in nodes]  # "send z, receive w_i"
-        total = np.zeros(p)
-        for w in replies:  # fixed order 0..N-1
-            total += w
-        z[k + 1] = total / z_div
+        z[k + 1] = z_step(replies, z_div)
         if not keep_local:
             continue
         for i, node in enumerate(nodes):

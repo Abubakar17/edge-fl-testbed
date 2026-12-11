@@ -95,6 +95,11 @@ def _read_matrix(path: Path) -> np.ndarray:
     return np.loadtxt(path, delimiter=delimiter, dtype=np.float64)
 
 
+def load_lambda(data_dir: Path = DEFAULT_DATA_DIR) -> np.ndarray:
+    """Load only ``lambda.txt``: all the star coordinator needs (it never sees A or b)."""
+    return _read_matrix(Path(data_dir) / "lambda.txt").reshape(-1)
+
+
 def load_ridge(data_dir: Path = DEFAULT_DATA_DIR) -> RidgeProblem:
     """Load ``A.csv``, ``b.csv`` and ``lambda.txt`` from ``data_dir`` (``data/reg``)."""
     data_dir = Path(data_dir)

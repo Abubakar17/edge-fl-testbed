@@ -1,19 +1,28 @@
-# Ansible inventory. Copy to inventory.yaml (git-ignored) and fill in real hosts.
-# Keep in sync with configs/devices.yaml.
+# Ansible inventory: which boards exist. Copy to inventory.yaml (git-ignored) and edit.
+# Names should match each board's hostname. Addresses: docs/setup.md, section 4.
+# Ansible runs on h3plus-1 itself (the controller), so it connects to itself locally.
 all:
   vars:
     ansible_user: odroid
     ansible_python_interpreter: /usr/bin/python3
+    coordinator: h3plus-1 # serves time (chrony), NAT and, in 2.2, the ADMM coordinator
+    coordinator_ip: 192.168.50.1
+    repo_url: https://github.com/Abubakar17/edge-fl-testbed.git
   children:
-    coordinator:
+    h3plus: # x86_64, fast, 1 Gbit/s
       hosts:
-        h3plus:
+        h3plus-1:
           ansible_host: 192.168.50.1
-    clients:
+          ansible_connection: local
+        h3plus-2:
+          ansible_host: 192.168.50.5
+        h3plus-3:
+          ansible_host: 192.168.50.6
+    n2l: # arm64, slower, ~300 Mbit/s (USB 2.0 Ethernet)
       hosts:
-        n2l-01:
+        n2l-1:
           ansible_host: 192.168.50.2
-        n2l-02:
+        n2l-2:
           ansible_host: 192.168.50.3
-        n2l-03:
+        n2l-3:
           ansible_host: 192.168.50.4

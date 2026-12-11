@@ -1,18 +1,102 @@
-# Placeholder playbook for provisioning the boards.
-# Usage: ansible-playbook -i deploy/ansible/inventory.yaml deploy/ansible/provision.yml
+# Bring every board to the same state. Safe to run again at any time: each task only
+# changes what is not already as described.
 #
-# Planned steps:
-#   - base packages, time sync (chrony) so cross-device timestamps are comparable
-#   - Docker engine (or uv + Python 3.11 for bare-metal runs)
-#   - pull/load the edge-fl-testbed image for the right architecture
-#   - copy configs/ and set hostnames
-#   - optional: tc/netem for link emulation, power-meter tooling
+# Run on h3plus-1, from deploy/ansible/ (how-to: docs/setup.md, section 8):
+#     ansible-playbook provision.yml -K          # -K asks once for the sudo password
+#     ansible-playbook provision.yml -K --limit n2l-3   # one board only
+#
+# Before this, each board needs the manual network setup (docs/setup.md, section 4,
+# steps 1-9: static IP, hostname, SSH). This playbook covers what comes after.
+# Docker is not installed here: Phase 2 runs bare-metal with uv.
 
-- name: Provision edge-fl-testbed devices
+- name: Provision edge-fl-testbed boards
   hosts: all
-  become: true
+  become: false # tasks that need root say so themselves
   gather_facts: true
+  vars:
+    repo_dir: "{{ ansible_env.HOME }}/edge-fl-testbed"
+    uv: "{{ ansible_env.HOME }}/.local/bin/uv"
   tasks:
     - name: Report architecture and memory
       ansible.builtin.debug:
         msg: "{{ inventory_hostname }}: {{ ansible_architecture }}, {{ ansible_memtotal_mb }} MB RAM"
+
+    - name: Install system packages
+      become: true
+      ansible.builtin.apt:
+        name: [git, make, curl, iperf3, chrony]
+        state: present
+        update_cache: true
+        cache_valid_time: 3600 # skip "apt update" if done in the last hour
+
+    # --- time sync: every board except the coordinator follows the coordinator's clock
+    - name: Disable chrony's internet time sources (all but the coordinator)
+      become: true
+      when: inventory_hostname != coordinator
+      ansible.builtin.replace:
+        path: /etc/chrony/chrony.conf
+        regexp: '^((?:pool|server)\s+(?!{{ coordinator_ip | regex_escape }}\s).*)$'
+        replace: '#\1'
+      notify: Restart chrony
+
+    - name: Use the coordinator as time server
+      become: true
+      when: inventory_hostname != coordinator
+      ansible.builtin.lineinfile:
+        path: /etc/chrony/chrony.conf
+        line: "server {{ coordinator_ip }} iburst"
+      notify: Restart chrony
+
+    - name: Let chrony step the clock whenever it is far off
+      become: true
+      when: inventory_hostname != coordinator
+      ansible.builtin.lineinfile:
+        path: /etc/chrony/chrony.conf
+        regexp: "^makestep"
+        line: "makestep 1 -1"
+      notify: Restart chrony
+
+    # --- every board can reach every other board by name
+    - name: List all boards in /etc/hosts
+      become: true
+      ansible.builtin.blockinfile:
+        path: /etc/hosts
+        marker: "# {mark} edge-fl-testbed boards (managed by Ansible)"
+        block: |
+          {% for h in groups['all'] %}
+          {{ hostvars[h].ansible_host }} {{ h }}
+          {% endfor %}
+
+    # --- software, as the normal user
+    - name: Install uv
+      ansible.builtin.shell: curl -LsSf https://astral.sh/uv/install.sh | sh
+      args:
+        creates: "{{ uv }}" # skipped when uv is already there
+
+    - name: Get or update the repository
+      ansible.builtin.git:
+        repo: "{{ repo_url }}"
+        dest: "{{ repo_dir }}"
+        version: main
+        update: true # fails (and says so) if the board has local edits
+
+    - name: Copy the data (gitignored, so not in the repository)
+      when: inventory_hostname != coordinator # the coordinator is where it is copied from
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../data/reg/"
+        dest: "{{ repo_dir }}/data/reg/"
+        mode: "0644"
+
+    - name: Install the Python dependencies
+      ansible.builtin.command:
+        cmd: "{{ uv }} sync --frozen"
+        chdir: "{{ repo_dir }}"
+      register: uv_sync
+      changed_when: "'Installed' in uv_sync.stderr or 'Uninstalled' in uv_sync.stderr"
+
+  handlers:
+    - name: Restart chrony
+      become: true
+      ansible.builtin.service:
+        name: chrony
+        state: restarted

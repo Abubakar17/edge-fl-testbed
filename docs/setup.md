@@ -133,6 +133,8 @@ Use the next free address (.3, .4, ...) and hostname (`n2l-2`, `n2l-3`, ...).
    sudo date -s "$(curl -sI http://www.google.com | grep -i '^date:' | cut -d' ' -f2-)"
    ```
 9. Test internet with `curl -I https://www.google.com`. The H3+ must be on, with NAT active.
+Steps 10–12 can instead be done for all boards at once with Ansible (section 8).
+
 10. Make the board a chrony client of the H3+:
     ```bash
     sudo apt install -y chrony
@@ -185,4 +187,53 @@ The reference for every Phase 1 result. Raw files and the summary script are in
 - [x] H3+ NAT and `ip_forward` start automatically at boot (`testbed-nat.service`).
 - [x] n2l-1: hostname, Docker, uv, repo cloned, `make test` passes.
 - [x] Baseline `ping` and `iperf3` for every pair of devices.
-- [ ] Repeat section 4 for each new N2L.
+- [ ] Repeat section 4 (steps 1–9) for each new board, then provision it with Ansible (section 8).
+- [ ] Ansible installed on the H3+ and `provision.yml` run on all boards.
+
+## 8. Ansible: provisioning all boards at once
+
+Ansible runs on **h3plus-1** (it is on the switch with every board and already has the data).
+It logs into each board over SSH and brings it to the state described in
+`deploy/ansible/provision.yml`: system packages, chrony following the H3+, every board in
+`/etc/hosts`, uv, the repository, the data in `data/reg/`, and the Python dependencies.
+Running it again only changes what is missing, so it is safe to rerun at any time.
+
+Prerequisite for each board: section 4, steps 1–9 (static IP, hostname, SSH). Those stay
+manual, because Ansible needs to reach the board over SSH first.
+
+1. **Install Ansible on the H3+** (uv is already there):
+   ```bash
+   uv tool install ansible-core
+   ansible --version        # if "command not found": uv tool update-shell, then log in again
+   ```
+2. **Passwordless SSH from the H3+ to every board.** Create a key once, then copy it to each
+   board (answer `yes` to the host-key question the first time, and give the board's password):
+   ```bash
+   ssh-keygen -t ed25519                     # press Enter for the defaults
+   for ip in 2 3 4 5 6; do ssh-copy-id odroid@192.168.50.$ip; done
+   ```
+3. **Write the real inventory** (git-ignored; list every board with its address):
+   ```bash
+   cd ~/edge-fl-testbed/deploy/ansible
+   cp inventory.example.yaml inventory.yaml
+   nano inventory.yaml
+   ```
+4. **Check that Ansible reaches every board:**
+   ```bash
+   ansible all -m ping                       # every board should answer "pong"
+   ```
+5. **Provision** (`-K` asks once for the sudo password; this assumes it is the same on
+   every board):
+   ```bash
+   ansible-playbook provision.yml -K
+   ansible-playbook provision.yml -K --limit n2l-3    # only one board, e.g. a new one
+   ```
+   The summary at the end lists `ok` / `changed` / `failed` per board.
+
+**Everyday commands** (from `deploy/ansible/`):
+```bash
+ansible all -a "uptime"                                  # one command on every board
+ansible n2l -a "git -C ~/edge-fl-testbed log -1 --oneline"  # only the N2Ls
+ansible all -a "chronyc tracking"                        # clock offset on every board
+ansible-playbook provision.yml -K                        # after a git push: update every board
+```

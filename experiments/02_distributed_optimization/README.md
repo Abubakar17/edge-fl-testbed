@@ -35,7 +35,7 @@ Data: `data/reg/` (gitignored, so it stays local). Giulio's MATLAB script:
 |---|---|---|---|---|
 | **2.0** Reference | Laptop (+ H3+ check) | Closed-form x\*; NumPy port of Giulio's ADMM | Curve matches his MATLAB run (ρ = 0.8, 80 iterations) | ✅ Done 2026-11-27. Exact MATLAB comparison waits for his values (Q3) |
 | **2.1** Simulator | Laptop; timing part on each board type | Consensus ADMM over N row slices in one process, Woodbury local solves | N = 1 equals 2.0; N ≥ 2 reaches x\* (relative error < 10⁻⁸) | ✅ Done 2026-11-27, including compute timings on the laptop, H3+ and n2l-1. Round-time prediction model dropped (decision 2026-11-27) |
-| **2.2** Star on the hardware | H3+ #1 coordinator; workers on the other boards | 2.1 over gRPC: workers send wᵢ, the coordinator replies with z (it sums in fixed worker order); each node logs compute vs waiting on its own clock | Each node matches the simulator on the same machine bit for bit; across machines within ~10⁻¹⁰ | **Next** |
+| **2.2** Star on the hardware | H3+ #1 coordinator; workers on the other boards | 2.1 over gRPC: workers send wᵢ, the coordinator replies with z (it sums in fixed worker order); each program logs its timings on its own clock | Bit-identical to the simulator when all programs run on one machine; across machines (each CPU rounds differently) within 10⁻⁹ of ‖x\*‖ and the same round to 10⁻⁸ | Laptop ✅ 2026-12-11. **Next: H3+ + n2l-1** |
 | **2.3** Decentralized simulator | Laptop | Decentralized ADMM on a graph (no coordinator); DGD with gradient tracking as baseline; topologies ring, path, grid/torus, star, complete, random | Reaches x\* on every connected graph; convergence vs topology (algebraic connectivity) | |
 | **2.4** Peer-to-peer node, then boards | Laptop (several processes), then all boards (Ansible) | One process = client + server; neighbours from a topology file; synchronous rounds over gRPC | Matches the simulator bit for bit on the same machine; on the boards within ~10⁻¹⁰ | |
 
@@ -159,9 +159,42 @@ Runs: `2026-11-27_165420_odroid-H3_consensus/` (H3+, x86_64, 4 cores) and
   messaging (Phase 1: 1.7–3.7 ms fixed + about 0.9 ms for 16 KB each way). **Communication should be about
   90% or more of each round**, so the number of rounds (i.e. the choice of ρ) is the biggest lever on total time.
 
+### 2.2 Star over gRPC (2026-12-11, laptop: 1 coordinator + 2 workers as separate programs)
+
+Three separate processes talking real gRPC over 127.0.0.1 (no cable). N = 2, ρ = 3, 250 rounds.
+Check: `check_star.py` → `check.md` in the coordinator's run folder (scratch run, not kept).
+
+| | Result |
+|---|---|
+| z history of coordinator, worker 0, worker 1 (251 × 2000) | **Bit-identical** to `consensus_admm` on the same laptop |
+| Round to 10⁻⁸ | 196 (same as the simulator); final error 1.9 × 10⁻¹¹ |
+| Worker compute / exchange per round (median) | 0.18 ms / 1.28 ms, so compute is 13 % of a round |
+| Total | 0.38 s for 250 rounds |
+
+Compute is slower than in 2.1 (0.07 ms) because three processes, each with its own OpenBLAS
+threads, share the laptop's CPU. On the boards each worker has its own board.
+
 ## Log
 
 Newest at the top. Findings, decisions and anything surprising.
+
+### 2026-12-11: Step 2.2 code done, laptop run bit-identical
+
+- New: `protos/star.proto` (Join once, Exchange per round; vectors as raw little-endian float64
+  bytes), `star_common.py` (settings, bytes ↔ vector), `star_coordinator.py` (server:
+  barrier with `threading.Condition`, fixed-order sum, timeout, thread pool N + 2),
+  `star_worker.py` (client: wait for the coordinator, join, keep its own rows, `Node.step`,
+  timings), `check_star.py` (compares a run with the simulator), `tests/test_distopt_star.py`.
+- `consensus.z_step` is now one function shared by the simulator and the coordinator, so both
+  run exactly the same operations.
+- The coordinator loads only λ, never A or b. The coordinator sends the settings to each worker
+  at Join (one source of truth), along with the run id that every board uses to name its folder.
+- **Corrected rule:** a mixed run (coordinator on x86, worker on ARM) cannot be bit-identical
+  to any single-machine simulation, because the run itself mixes two CPUs. Bit-identity is
+  required only when every program runs on one machine; otherwise within 10⁻⁹ of ‖x\*‖ and the
+  same round to 10⁻⁸.
+- Each board still holds the full data file and keeps only its rows (same maths as if it
+  only ever had them).
 
 ### 2026-11-27 (end of day): board timings, 2.1 closed
 
@@ -224,9 +257,9 @@ Newest at the top. Findings, decisions and anything surprising.
 
 Pick up here. In order:
 
-1. **Ansible for all lab boards** (`docs/setup.md` section 8): install on the H3+, SSH keys,
-   real inventory, run `provision.yml`.
-2. **2.2 star on the hardware.**
+1. **2.2 on the boards: H3+ coordinator + n2l-1 worker** (commands under "How to run"), then
+   N = 2 with a second worker on the H3+. Copy the folders back and run `check_star.py`.
+2. **2.2 code (done 2026-12-11, kept for reference):**
    - `.proto` service for one round: the worker sends its id, round number and
      wᵢ = ρxᵢ + μᵢ as raw float64 bytes; the coordinator replies with the new z once every
      worker has sent its reply, summing in fixed worker order (not arrival order).
@@ -244,7 +277,7 @@ Pick up here. In order:
    Topology builders (ring, path, grid/torus, star, complete, random) and the graph Laplacian.
    Check: x\* reached on every connected graph; rounds vs algebraic connectivity.
    Baseline: DGD with gradient tracking.
-4. **Send Giulio the open questions** in [`docs/plan.md`](../../docs/plan.md).
+4. **Ansible for all lab boards** (`docs/setup.md` section 8), once more than 2 boards are needed.
 
 ## Open questions for Giulio
 
@@ -268,6 +301,26 @@ uv run python experiments/02_distributed_optimization/run_reference.py --rho 0.5
 uv run python experiments/02_distributed_optimization/run_consensus.py          # 2.1, about 40 s on the laptop
 uv run python experiments/02_distributed_optimization/run_consensus.py --no-sweep   # skip the rho sweep
 uv run pytest tests/test_distopt_reference.py tests/test_distopt_consensus.py
+```
+
+**2.2 star, on the laptop** (three terminals, any start order):
+
+```bash
+uv run python -m edge_fl.distopt.star_coordinator --n-workers 2 --rho 3 --rounds 250
+uv run python -m edge_fl.distopt.star_worker --worker-id 0
+uv run python -m edge_fl.distopt.star_worker --worker-id 1
+uv run python experiments/02_distributed_optimization/check_star.py
+```
+
+**2.2 star, on the boards** (coordinator on the H3+ at 192.168.50.1, worker on n2l-1):
+
+```bash
+# H3+ (one terminal):
+uv run python -m edge_fl.distopt.star_coordinator --n-workers 1 --rho 3 --rounds 300
+# n2l-1:
+uv run python -m edge_fl.distopt.star_worker --worker-id 0 --coordinator 192.168.50.1:50061
+# laptop: copy both run folders back (scp, as below), then
+uv run python experiments/02_distributed_optimization/check_star.py
 ```
 
 **On a board** (data is gitignored, so copy it once):

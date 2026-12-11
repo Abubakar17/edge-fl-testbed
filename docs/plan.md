@@ -30,7 +30,7 @@ The single source for the project's direction. Phase documents hold the detail a
 |---|---|---|
 | **1. Communication** | gRPC layer (any node can serve); cost per message ≈ 1.7 ms + size ÷ bandwidth | ✅ Done 2026-11-20 |
 | **2. Distributed optimization, validated on ridge** | 2.0 closed form + Giulio's ADMM; 2.1 star consensus ADMM in simulation | ✅ 2.0, 2.1 done 2026-11-27 |
-| | 2.2 **Star on the hardware** (2.1 over gRPC): H3+ #1 as dedicated coordinator, workers on the other boards; workers call the coordinator. Done when: each node matches the simulator on the same machine bit for bit, across machines within ~10⁻¹⁰; each node logs compute vs waiting time on its own clock | **Next** |
+| | 2.2 **Star on the hardware** (2.1 over gRPC): H3+ #1 as dedicated coordinator, workers on the other boards; workers call the coordinator. Done when: Bit-identical to the simulator when all programs run on one machine; across machines (each CPU rounds differently) within 10⁻⁹ of ‖x\*‖ and the same round to 10⁻⁸; each program logs its timings on its own clock | Laptop run ✅ 2026-12-11 (bit-identical). **Next: H3+ + n2l-1** |
 | | 2.3 **Decentralized simulator on a graph:** decentralized ADMM; DGD with gradient tracking as baseline; topologies ring, path, grid/torus, star, complete, random. Done when: reaches x\* on every connected graph; convergence vs topology (algebraic connectivity) | |
 | | 2.4 **Peer-to-peer gRPC node, then on the boards:** client + server in one process, neighbours from a topology file, synchronous rounds; several processes on one machine match the simulator bit for bit, then all boards with several topologies | |
 | **3. Resilience experiments** (main contribution) | Fault injection on the boards: node crash and rejoin, link failure, delay/loss (`tc netem`), stragglers (N2L vs H3+), topology changes; then asynchronous / partial-participation variants. Metrics: still converges? how close to x\*? how fast does it recover? Star with coordinator (2.2, single point of failure) vs ring vs grid vs complete | |
@@ -50,7 +50,9 @@ Per-board network setup (static IP, hostname) stays manual (`docs/setup.md` sect
 | January (exams, light) | Phase 3 fault-injection tooling and first experiments; Phase 4 once the problem arrives |
 | 1–15 Feb | Remaining experiments, report, handover (repo, results, draft write-up) |
 
-## Open questions for Giulio
+## Points for future meetings with Giulio
+
+Parked, no action needed now: discussed with him in person when they become relevant.
 
 1. Decentralized algorithm preference: decentralized ADMM, gradient tracking, or both compared?
 2. Synchronous rounds first, then asynchronous: fine?

@@ -4,6 +4,13 @@ A dated journal of decisions, measurements and problems. Newest entries go at th
 
 ---
 
+## 2026-12-11 (later): Step 2.2 star over gRPC works on the laptop
+
+- Coordinator (gRPC server) and workers (clients) as separate programs over 127.0.0.1: z history
+  bit-identical to the simulator; reaches 10⁻⁸ in 196 rounds, as simulated. 66 tests pass.
+- Next: the same on the boards (H3+ coordinator, n2l-1 worker). Details:
+  `experiments/02_distributed_optimization/README.md`.
+
 ## 2026-12-11: New direction after meeting Giulio
 
 - **Goal changed:** graph-based (decentralized) federated optimization: every node is client

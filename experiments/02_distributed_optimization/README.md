@@ -35,7 +35,7 @@ Data: `data/reg/` (gitignored, so it stays local). Giulio's MATLAB script:
 |---|---|---|---|---|
 | **2.0** Reference | Laptop (+ H3+ check) | Closed-form x\*; NumPy port of Giulio's ADMM | Curve matches his MATLAB run (ρ = 0.8, 80 iterations) | ✅ Done 2026-11-27. Exact MATLAB comparison waits for his values (Q3) |
 | **2.1** Simulator | Laptop; timing part on each board type | Consensus ADMM over N row slices in one process, Woodbury local solves | N = 1 equals 2.0; N ≥ 2 reaches x\* (relative error < 10⁻⁸) | ✅ Done 2026-11-27, including compute timings on the laptop, H3+ and n2l-1. Round-time prediction model dropped (decision 2026-11-27) |
-| **2.2** Star on the hardware | H3+ #1 coordinator; workers on the other boards | 2.1 over gRPC: workers send wᵢ, the coordinator replies with z (it sums in fixed worker order); each program logs its timings on its own clock | Bit-identical to the simulator when all programs run on one machine; across machines (each CPU rounds differently) within 10⁻⁹ of ‖x\*‖ and the same round to 10⁻⁸ | Laptop ✅ 2026-12-11. **Next: H3+ + n2l-1** |
+| **2.2** Star on the hardware | H3+ #1 coordinator; workers on the other boards | 2.1 over gRPC: workers send wᵢ, the coordinator replies with z (it sums in fixed worker order); each program logs its timings on its own clock | Bit-identical to the simulator when all programs run on one machine; across machines (each CPU rounds differently) within 10⁻⁹ of ‖x\*‖ and the same round to 10⁻⁸ | ✅ Done 2026-12-11: laptop, then boards (H3+ coordinator; N = 1 n2l-1, N = 2 n2l-1 + H3+) |
 | **2.3** Decentralized simulator | Laptop | Decentralized ADMM on a graph (no coordinator); DGD with gradient tracking as baseline; topologies ring, path, grid/torus, star, complete, random | Reaches x\* on every connected graph; convergence vs topology (algebraic connectivity) | |
 | **2.4** Peer-to-peer node, then boards | Laptop (several processes), then all boards (Ansible) | One process = client + server; neighbours from a topology file; synchronous rounds over gRPC | Matches the simulator bit for bit on the same machine; on the boards within ~10⁻¹⁰ | |
 
@@ -174,9 +174,45 @@ Check: `check_star.py` → `check.md` in the coordinator's run folder (scratch r
 Compute is slower than in 2.1 (0.07 ms) because three processes, each with its own OpenBLAS
 threads, share the laptop's CPU. On the boards each worker has its own board.
 
+**On the boards (2026-12-11)**: coordinator on the H3+ (192.168.50.1), ρ = 3, 300 rounds.
+Check: `check.md` in each coordinator folder. The `z_history.npy` files (4.7 MB each) are kept
+out of git; `rounds.csv`, `meta.json` and `check.md` are committed.
+
+| | N = 1 (`2026-12-11_163359_*`) | N = 2 (`2026-12-11_163803_*`) |
+|---|---|---|
+| Workers | worker 0 on n2l-1 (all 62 rows) | worker 0 on n2l-1 (rows 0–30), worker 1 on the H3+ (rows 31–61, via 127.0.0.1) |
+| max ‖z − z_sim‖ / ‖x\*‖ | 2.5 × 10⁻¹² | 2.5 × 10⁻¹² (all three programs) |
+| Round to 10⁻⁸ (simulator) | 62 (62) | 196 (196) |
+| n2l-1 compute / exchange (median) | 1.66 / 4.63 ms | 1.05 / 2.98 ms |
+| H3+ worker compute / exchange (median) | – | 0.20 / 3.94 ms |
+| Last to arrive at the coordinator | – | n2l-1 in 298 of 300 rounds |
+| First-to-last arrival spread (median) | – | 3.14 ms |
+| Time per round (steady state) | about 6.3 ms | about 4.2 ms |
+
+- **Both PASS.** Not bit-identical (x86 + ARM mixed), as expected; 400× inside the 10⁻⁹ tolerance.
+- **n2l-1 is the straggler.** The H3+ worker computes in 0.2 ms and then waits about 3.9 ms for
+  n2l-1's reply to reach the coordinator. Every round runs at the pace of the slowest node:
+  this is the star's synchronous barrier, measured.
+- **The N = 2 "Total" in `check.md` (139.6 s) is not the run time.** Round 0 includes 138.4 s
+  of waiting for worker 1 to be started (the coordinator times from the first update). The
+  299 later rounds took about 1.25 s. To fix later: report round 0 separately.
+- **To look into later:** n2l-1 compute in the run is about 2–3× the 2.1 measurement (1.66 vs
+  0.86 ms for 62 rows; 1.05 vs 0.37 ms for 31 rows). The run times more per round (bytes →
+  vector, dual step) and is not warmed up like 2.1 part C. Exchange is also about 2 ms above
+  the Phase 1 call time.
+
 ## Log
 
 Newest at the top. Findings, decisions and anything surprising.
+
+### 2026-12-11 (later): Step 2.2 runs on the boards
+
+- N = 1 (n2l-1 worker) and N = 2 (n2l-1 + H3+ workers), coordinator on the H3+: both within
+  2.5 × 10⁻¹² of the simulator and converge in the same round (62 and 196). Results above.
+- First straggler measurement: n2l-1 arrives last in 298 of 300 rounds; the H3+ worker
+  spends about 95 % of each round waiting.
+- Open (not urgent): compute in the run is 2–3× the 2.1 benchmark on n2l-1; round 0 inflates
+  the coordinator's "Total" when workers start late.
 
 ### 2026-12-11: Step 2.2 code done, laptop run bit-identical
 
@@ -257,8 +293,7 @@ Newest at the top. Findings, decisions and anything surprising.
 
 Pick up here. In order:
 
-1. **2.2 on the boards: H3+ coordinator + n2l-1 worker** (commands under "How to run"), then
-   N = 2 with a second worker on the H3+. Copy the folders back and run `check_star.py`.
+1. ~~**2.2 on the boards**~~ done 2026-12-11 (N = 1 and N = 2, both PASS).
 2. **2.2 code (done 2026-12-11, kept for reference):**
    - `.proto` service for one round: the worker sends its id, round number and
      wᵢ = ρxᵢ + μᵢ as raw float64 bytes; the coordinator replies with the new z once every

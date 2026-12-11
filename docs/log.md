@@ -4,6 +4,13 @@ A dated journal of decisions, measurements and problems. Newest entries go at th
 
 ---
 
+## 2026-12-11 (evening): Step 2.2 star runs on the boards
+
+- Coordinator on the H3+, workers on n2l-1 (N = 1), then n2l-1 + H3+ (N = 2), ρ = 3.
+  Both within 2.5 × 10⁻¹² of the simulator, same round to 10⁻⁸ (62 and 196). PASS.
+- n2l-1 is the straggler (last in 298 of 300 rounds); about 4.2 ms per round at N = 2.
+- Next: step 2.3, the decentralized simulator on graphs.
+
 ## 2026-12-11 (later): Step 2.2 star over gRPC works on the laptop
 
 - Coordinator (gRPC server) and workers (clients) as separate programs over 127.0.0.1: z history

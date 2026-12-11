@@ -4,6 +4,28 @@ A dated journal of decisions, measurements and problems. Newest entries go at th
 
 ---
 
+## 2026-12-11: New direction after meeting Giulio
+
+- **Goal changed:** graph-based (decentralized) federated optimization: every node is client
+  and server and talks only to its neighbours. Topologies other than the star are emulated
+  on the single switch (logical neighbour lists, firewall rules, `tc netem` per link).
+- **Focus: resilience, not computation.** Node and link failures, degraded links, stragglers,
+  topology changes. The problems are small; speed-up is not the point.
+- **Problems:** engineering optimization rather than deep learning. The ridge data is
+  unconstrained (exact optimum, stays the validation case); Giulio will provide a
+  constrained problem for the later phases.
+- **Dropped:** Flower / deep-learning FL, the separate star-over-gRPC step, the round-time model.
+- **Status told to Giulio:** star consensus ADMM on his data works in simulation; hardware
+  run still to do. Precisely: consensus ADMM (the optimization core of FL), simulated
+  N nodes in one process, star topology; only compute timings ran on the boards.
+- New project plan: `docs/plan.md`. Revised the same day: the star (2.1 over gRPC) still runs
+  on the hardware first (2.2), since it is the smallest real multi-board step and the
+  single-point-of-failure baseline for Phase 3. Then 2.3 decentralized simulator, 2.4 peer-to-peer node.
+- Simulator, N up to 9: the best ρ drops back toward 1.5 for N ≥ 6 (N = 8: 364 rounds at ρ = 1.5,
+  618 at ρ = 3), so ρ is chosen per N for the hardware runs.
+- Ansible: provisioning playbook and inventory template written (`deploy/ansible/`,
+  how-to in `docs/setup.md` section 8); to be run from the H3+.
+
 ## 2026-11-27: Phase 2 started, step 2.0 done
 
 - Problem fixed: Giulio's weighted ridge regression on the colon-cancer data (A 62 × 2000,

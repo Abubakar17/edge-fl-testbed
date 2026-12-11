@@ -3,13 +3,15 @@
 [![CI](https://github.com/Abubakar17/edge-fl-testbed/actions/workflows/ci.yml/badge.svg)](https://github.com/Abubakar17/edge-fl-testbed/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-A federated learning testbed built on real, heterogeneous edge hardware: one x86_64
-coordinator and several arm64 single-board computers. The project works from the bottom
-up. It first measures what device-to-device communication costs, then implements
-distributed optimization algorithms (ADMM, decentralized gradient descent) from scratch
-and checks them against a centralized baseline, and finally runs federated learning with
-Flower on non-IID data. Every experiment is configuration-driven and reproducible, and it
-runs the same way in a local Docker simulation as on the physical boards.
+A testbed for graph-based (decentralized) federated optimization on real, heterogeneous
+edge hardware: x86_64 and arm64 single-board computers on one switch, where every node is
+both client and server and talks only to its neighbours in a configurable topology. The
+focus is **resilience**: how distributed optimization behaves when nodes fail, links drop
+or degrade, nodes are slow, or the topology changes. The project works from the bottom up.
+It first measures what device-to-device communication costs, then implements distributed
+optimization algorithms (ADMM, decentralized gradient methods) from scratch and validates
+them against an exact optimum, then injects faults on the boards, and finally applies the
+machinery to a constrained engineering problem. Plan: [`docs/plan.md`](docs/plan.md).
 
 Project work (6 CFU), University of Genoa. Supervisor: Prof. Giulio Ferro.
 
@@ -18,8 +20,10 @@ Project work (6 CFU), University of Genoa. Supervisor: Prof. Giulio Ferro.
 - [x] **Phase 0: Setup.** Repository scaffold and coordinator bring-up. The ODROID-H3 runs the test suite and the Docker simulation. The N2L clients are tracked separately (next line).
 - [ ] **Client bring-up (in parallel with Phase 1).** Testbed switch and network are up. N2L #1 (`n2l-1`) is online, gets internet and time from the H3+, and passes `make test` on arm64. Still to do: more boards (Ansible) and the multi-arch image.
 - [x] **Phase 1: Communication.** gRPC echo, upload and download benchmark between the boards, 1 KB to 50 MB, compared against the raw network, with a fitted latency–bandwidth model ([results](#results)). Still open: the concurrency test (waits for more N2Ls) and an optional CPU-governor test.
-- [ ] **Phase 2: Distributed optimization.** Validation on Giulio's weighted ridge problem (62 × 2000, exact optimum in closed form): centralized ADMM, then consensus ADMM in simulation and over gRPC on the boards. In progress: 2.0 (closed form + ADMM port) and 2.1 (consensus simulator, timed on laptop, H3+ and n2l-1) done, 2.2 (over gRPC) next; status in [`experiments/02_distributed_optimization/README.md`](experiments/02_distributed_optimization/README.md).
-- [ ] **Phase 3: Federated learning.** Flower with FedAvg, FedProx and FedADMM on non-IID data, plus update compression or per-round energy measurement.
+- [ ] **Phase 2: Distributed optimization, validated on Giulio's ridge problem** (62 × 2000, unconstrained, exact optimum in closed form). Done: 2.0 closed form + ADMM port, 2.1 star consensus ADMM in simulation (timed on laptop, H3+, n2l-1). Next: 2.2 the star version on the hardware, then 2.3 a decentralized simulator on graph topologies and 2.4 a peer-to-peer gRPC node on the boards. Status: [`experiments/02_distributed_optimization/README.md`](experiments/02_distributed_optimization/README.md).
+- [ ] **Phase 3: Resilience.** Fault injection on the boards (node crash and rejoin, link failure, delay and loss with `tc netem`, stragglers, topology changes) across star, ring, grid and complete graphs.
+- [ ] **Phase 4: Constrained engineering problem** from Giulio, on the same decentralized machinery.
+- [ ] **Phase 5: Write-up.** Report, handover, and a workshop paper if the results hold.
 
 ## Hardware
 

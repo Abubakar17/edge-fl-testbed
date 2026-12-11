@@ -5,11 +5,12 @@ the end of each step. The dated log at the bottom keeps the history.
 
 ## Goal
 
-Before running federated learning on the boards, prove that the distributed machinery is
-correct against a problem whose exact optimum is known. Phase 2 solves Giulio's weighted
-ridge problem centrally, then with consensus ADMM in simulation, then over gRPC on the
-boards, and measures where the time goes. It is **time-boxed to about 1–2 weeks**. The main
-part of the project is Phase 3 (federated learning).
+Prove that the distributed machinery is correct against a problem whose exact optimum is
+known, first in a star (coordinator) setup, then on general graphs where every node is client
+and server. Phase 2 solves Giulio's weighted ridge problem centrally, with star consensus ADMM,
+and with decentralized algorithms on several topologies, in simulation and then on the boards.
+Direction for the whole project (resilience, graph-based, constrained problems later):
+[`docs/plan.md`](../../docs/plan.md).
 
 ## The problem
 
@@ -34,10 +35,13 @@ Data: `data/reg/` (gitignored, so it stays local). Giulio's MATLAB script:
 |---|---|---|---|---|
 | **2.0** Reference | Laptop (+ H3+ check) | Closed-form x\*; NumPy port of Giulio's ADMM | Curve matches his MATLAB run (ρ = 0.8, 80 iterations) | ✅ Done 2026-11-27. Exact MATLAB comparison waits for his values (Q3) |
 | **2.1** Simulator | Laptop; timing part on each board type | Consensus ADMM over N row slices in one process, Woodbury local solves | N = 1 equals 2.0; N ≥ 2 reaches x\* (relative error < 10⁻⁸) | ✅ Done 2026-11-27, including compute timings on the laptop, H3+ and n2l-1. Round-time prediction model dropped (decision 2026-11-27) |
-| **2.2** On the boards | H3+ coordinator, workers on n2l-1 and H3+ | Same algorithm over gRPC | Matches the simulator run on the same machine bit for bit; across machines within ~10⁻¹⁰ | **Next** |
-| **2.3** Where time goes | 2 boards | Per-round compute vs communication, measured directly on the boards | Breakdown per round, slow vs fast worker | |
-| **2.4** Grid | Simulation, spot checks on boards | ρ, ×1.618, residual balancing, splits (contiguous vs shuffled), N | Rounds and time to a 10⁻³ % gap | |
-| **2.5** Decentralized | 4–6 boards | DGD and DGD with gradient tracking; ring vs fully connected | Accuracy after a fixed time budget | Only if Giulio wants it |
+| **2.2** Star on the hardware | H3+ #1 coordinator; workers on the other boards | 2.1 over gRPC: workers send wᵢ, the coordinator replies with z (it sums in fixed worker order); each node logs compute vs waiting on its own clock | Each node matches the simulator on the same machine bit for bit; across machines within ~10⁻¹⁰ | **Next** |
+| **2.3** Decentralized simulator | Laptop | Decentralized ADMM on a graph (no coordinator); DGD with gradient tracking as baseline; topologies ring, path, grid/torus, star, complete, random | Reaches x\* on every connected graph; convergence vs topology (algebraic connectivity) | |
+| **2.4** Peer-to-peer node, then boards | Laptop (several processes), then all boards (Ansible) | One process = client + server; neighbours from a topology file; synchronous rounds over gRPC | Matches the simulator bit for bit on the same machine; on the boards within ~10⁻¹⁰ | |
+
+Re-planned 2026-12-11 after the discussion with Giulio: graph topologies added (2.3–2.4); the
+star still runs on the hardware first (2.2), as the baseline for the resilience phase; the
+ρ grid and DGD as separate steps are dropped.
 
 **Rules agreed for all steps:** float64 throughout; fixed summation order in every
 aggregation (so runs are reproducible); explicit split strategy; no subtracting timestamps
@@ -220,29 +224,33 @@ Newest at the top. Findings, decisions and anything surprising.
 
 Pick up here. In order:
 
-1. **Confirm the 2.2 layout:** workers call the coordinator (recommended, see log), or the
-   coordinator calls each worker.
-2. **2.2: consensus ADMM over gRPC.**
-   - Add a `.proto` service for one round: the worker sends its round number and wᵢ = ρxᵢ + μᵢ
-     as raw float64 bytes; the coordinator replies with the new z once every worker has sent
-     its reply. It sums the replies in fixed worker order, not arrival order.
-   - The worker wraps `consensus.Node` unchanged. The coordinator reuses the z-step of
-     `consensus_admm`.
-   - First run: H3+ coordinator, workers on n2l-1 and on the H3+ itself, N = 2, ρ = 3,
-     contiguous split.
-   - Correctness check: z after every round must equal the simulator **run on the same machine**
-     bit for bit (each worker checks against its own local simulation); across machines,
-     agreement within about 10⁻¹⁰.
-3. **2.3: time breakdown on the boards.** Log on each node: time computing, time waiting
-   for the coordinator, and total round time, all measured on the same node's clock (never
-   subtract timestamps from different boards). Compare the fast (H3+) and slow (n2l-1) workers.
-4. **Hardware:** set up N2L #2 and #3 (`docs/setup.md` checklist), then H3+ #2 and #3, and
-   Ansible at 6 nodes.
-5. **2.4: grid in simulation:** ρ per N (including residual balancing), ×1.618, splits.
-6. **Send Giulio the open questions below**, especially Q1 (is a working FL phase needed for the
-   6 credits?) and Q3 (his MATLAB values for the exact match).
+1. **Ansible for all lab boards** (`docs/setup.md` section 8): install on the H3+, SSH keys,
+   real inventory, run `provision.yml`.
+2. **2.2 star on the hardware.**
+   - `.proto` service for one round: the worker sends its id, round number and
+     wᵢ = ρxᵢ + μᵢ as raw float64 bytes; the coordinator replies with the new z once every
+     worker has sent its reply, summing in fixed worker order (not arrival order).
+   - The worker wraps `consensus.Node` unchanged; the coordinator reuses the z-step of
+     `consensus_admm`. The coordinator (H3+ #1) does not also run a worker, so its timing stays clean.
+   - Bring-up: 1 worker (n2l-1), then N = 2, then all available workers.
+   - ρ per N from the simulator: about 3 for N = 2–4; about 1.5 for N ≥ 6 (N = 8: 364 rounds at 1.5,
+     618 at 3).
+   - Check: every node's z history equals the simulator run on the same machine, bit for bit;
+     across machines within about 10⁻¹⁰. Each node logs compute and waiting time on its own clock.
+3. **2.3 decentralized simulator.** Derive decentralized ADMM on a graph (each node keeps xᵢ
+   and a dual; per round it sends xᵢ to its neighbours, solves a local problem pulled toward
+   their values, updates its dual from the disagreement). Split the regularizer as W/N per node so
+   the sum is the original problem; the local solve stays Woodbury (diagonal + low rank).
+   Topology builders (ring, path, grid/torus, star, complete, random) and the graph Laplacian.
+   Check: x\* reached on every connected graph; rounds vs algebraic connectivity.
+   Baseline: DGD with gradient tracking.
+4. **Send Giulio the open questions** in [`docs/plan.md`](../../docs/plan.md).
 
 ## Open questions for Giulio
+
+Current list: [`docs/plan.md`](../../docs/plan.md). Answered 2026-12-11: the main deliverable
+is graph-based decentralized federated optimization with a resilience focus (not deep-learning
+FL); a constrained problem will follow. Earlier list, for the record:
 
 1. For the 6 credits, is a working FL phase required, or can Phase 3 be the secant research?
 2. Is applying λ by index, as in your MATLAB code, intended, rather than sorted by |x| as in

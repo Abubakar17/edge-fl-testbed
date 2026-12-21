@@ -98,11 +98,13 @@ Next is step 2.3: a simulator for decentralized federated optimization, with no 
 
 January is for phase three, the resilience experiments: crash a node, cut a link, add delay or loss with Linux netem, use the slow N2Ls as stragglers, and change the topology mid-run, each on four topologies. Each time I measure whether it still converges, how close it gets, and how fast it recovers. My hypothesis: the star stops when its coordinator fails, while the graphs slow down but keep going. Then the constrained problem, and the write-up in February.
 
-## Slide 14: Summary and questions (0:40)
+## Slide 14: Summary and path forward (0:45)
 
 To sum up. The testbed works: boards talk gRPC at close to the raw link speed. The federated ADMM is validated: it reaches the exact optimum on x86 and ARM. It now runs on real boards and matches the simulation. And the main lesson is that the number of rounds and the slowest client, not the computation, set the cost, which is why decentralized graphs and resilience come next.
 
-On the right are four decisions where your input would help. All code, results and logs are in the repository. Thank you, I'm happy to take questions.
+On the right is the path I propose. For the method, decentralized ADMM, because it is the natural graph version of the ADMM I have already validated, with gradient tracking as the baseline to compare against. Synchronous rounds first, so every run can still be checked exactly against the simulator; asynchronous rounds come in phase three. For the faults, I'd start with node crashes and stragglers, because they hit the star's single point of failure and the slow N2L I've already measured, then link loss and delay, and topology changes last. And for scope, resilience on the ridge problem is the core result, with the constrained problem as the extension once it arrives.
+
+If that matches your priorities, it is the plan until February. All code, results and logs are in the repository. Thank you, I'm happy to take questions.
 
 ## Slide 15: Backup B1: rho table
 

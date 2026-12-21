@@ -40,7 +40,7 @@ never sees the data, only 16 KB vectors.
 | 11 | Done | Exact optimum to 10⁻¹², and ρ must be tuned per number of clients | Line chart rounds vs ρ (log) | 0:45 |
 | 12 | Done | Step 2.2 on the boards: matches the simulator to 2.5 × 10⁻¹²; the N2L is the straggler | Stacked bars compute vs exchange | 0:50 |
 | 13 | Next | Next: decentralized federated optimization, then fault injection on the boards | Timeline Dec → Feb + Phase 3 design | 0:55 |
-| 14 | Close | Summary and questions for you | Takeaways (incl. lessons) + open questions | 0:40 |
+| 14 | Close | Summary and the proposed path forward | Takeaways (incl. lessons) + recommended next steps | 0:45 |
 | B1 | Backup | Rounds to 10⁻⁸ for every ρ, N and split | Table | — |
 | B2 | Backup | Node-step time on each machine | Table | — |
 | B3 | Backup | Phase 1 numbers in full | Table | — |

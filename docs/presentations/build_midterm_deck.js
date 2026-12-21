@@ -578,7 +578,7 @@ say(s, "What comes next", "0:55",
   "keep going. Then the constrained problem, and the write-up in February.");
 
 // ===== 14. Summary & questions =====
-s = content("Summary", "Summary and questions for you");
+s = content("Summary", "Summary and the proposed path forward");
 txt(s, "So far", 0.5, 1.45, 4.4, 0.35, { fontSize: 16, bold: true, color: NAVY });
 bullets(s, [
   ["Testbed works: ", "gRPC at 86–89 % of the link, ≈ 1.7 ms per small message"],
@@ -586,22 +586,29 @@ bullets(s, [
   ["On real boards: ", "matches simulation; the slowest client sets every round"],
   ["Lesson: ", "rounds and stragglers, not compute, set the cost"],
 ], 0.5, 1.85, 4.4, 2.3, { fontSize: 14 });
-txt(s, "Your input would help on", 5.2, 1.45, 4.3, 0.35, { fontSize: 16, bold: true, color: ORANGE });
+txt(s, "Proposed path forward", 5.2, 1.45, 4.3, 0.35, { fontSize: 16, bold: true, color: ORANGE });
 bullets(s, [
-  "Decentralized ADMM, gradient tracking, or both?",
-  "Synchronous rounds first, asynchronous later?",
-  "Which failures matter most?",
-  "Constrained problem: when, how big, reference solution?",
-], 5.2, 1.85, 4.3, 2.2, { fontSize: 14 });
+  ["Method: ", "decentralized ADMM, with gradient tracking as the baseline"],
+  ["Rounds: ", "synchronous first (exact check vs simulator), asynchronous in Phase 3"],
+  ["Faults first: ", "node crash and stragglers, then link loss and delay, then topology change"],
+  ["Scope: ", "resilience on the ridge problem is the core; the constrained problem extends it"],
+], 5.2, 1.85, 4.3, 2.4, { fontSize: 13, paraSpaceAfter: 6 });
 box(s, 0.5, 4.3, 9, 0.55, NAVY);
 label(s, "Thank you · code, results and logs: github.com/Abubakar17/edge-fl-testbed", 0.5, 4.3, 9, 0.55,
   { fontSize: 14, bold: true, color: WHITE });
-say(s, "Summary and questions", "0:40",
+say(s, "Summary and path forward", "0:45",
   "To sum up. The testbed works: boards talk gRPC at close to the raw link speed. The federated ADMM is " +
   "validated: it reaches the exact optimum on x86 and ARM. It now runs on real boards and matches the " +
   "simulation. And the main lesson is that the number of rounds and the slowest client, not the " +
   "computation, set the cost, which is why decentralized graphs and resilience come next.\n\n" +
-  "On the right are four decisions where your input would help. All code, results and logs are in the " +
+  "On the right is the path I propose. For the method, decentralized ADMM, because it is the natural " +
+  "graph version of the ADMM I have already validated, with gradient tracking as the baseline to compare " +
+  "against. Synchronous rounds first, so every run can still be checked exactly against the simulator; " +
+  "asynchronous rounds come in phase three. For the faults, I'd start with node crashes and stragglers, " +
+  "because they hit the star's single point of failure and the slow N2L I've already measured, then link " +
+  "loss and delay, and topology changes last. And for scope, resilience on the ridge problem is the core " +
+  "result, with the constrained problem as the extension once it arrives.\n\n" +
+  "If that matches your priorities, it is the plan until February. All code, results and logs are in the " +
   "repository. Thank you, I'm happy to take questions.");
 
 const MAIN = notes.length;
